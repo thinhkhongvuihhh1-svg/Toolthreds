@@ -1,0 +1,6 @@
+{
+  "name": "Threads Studio Pro",
+  "description": "Studio tạo video đọc bình luận Threads 9:16 đa luồng với chuẩn hóa Teencode, giọng đọc AI đa nhân vật, bố cục kéo-thả, xuất MP4 FFmpeg và đồng bộ Google Keep.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private workspace state, studio layout, media selection, voice settings, and queue policy synced for a signed-in Google user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email (private to owner).",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Google display name.",
+          "maxLength": 120
+        },
+        "workspace": {
+          "type": "object",
+          "description": "Current studio configuration, draft input, layout, media pools, and worker concurrency settings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "displayName",
+        "workspace",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudioPreset": {
+      "title": "StudioPreset",
+      "description": "Saved studio preset containing layout, media, voice, and comment configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "commentMode": {
+          "type": "string",
+          "enum": [
+            "top_likes_with_author",
+            "top_likes_no_author",
+            "author_only"
+          ]
+        },
+        "maxComments": {
+          "type": "number"
+        },
+        "voiceSpeed": {
+          "type": "number"
+        },
+        "voiceAssignMode": {
+          "type": "string",
+          "enum": [
+            "random",
+            "round_robin",
+            "single"
+          ]
+        },
+        "selectedVoices": {
+          "type": "array"
+        },
+        "layout": {
+          "type": "object"
+        },
+        "media": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "commentMode",
+        "maxComments",
+        "voiceSpeed",
+        "voiceAssignMode",
+        "selectedVoices",
+        "layout",
+        "media",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "Saved video generation project and task queue item (excluding large binary audio blobs).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "manualScript": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "titleSlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "high",
+            "normal",
+            "low"
+          ]
+        },
+        "queueOrder": {
+          "type": "number"
+        },
+        "requireReview": {
+          "type": "boolean"
+        },
+        "commentMode": {
+          "type": "string",
+          "enum": [
+            "top_likes_with_author",
+            "top_likes_no_author",
+            "author_only"
+          ]
+        },
+        "maxComments": {
+          "type": "number"
+        },
+        "voiceSpeed": {
+          "type": "number"
+        },
+        "voiceAssignMode": {
+          "type": "string",
+          "enum": [
+            "random",
+            "round_robin",
+            "single"
+          ]
+        },
+        "selectedVoices": {
+          "type": "array"
+        },
+        "layout": {
+          "type": "object"
+        },
+        "media": {
+          "type": "object"
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "scraping",
+            "normalizing",
+            "awaiting_review",
+            "synthesizing",
+            "rendering",
+            "completed",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "progressPct": {
+          "type": "number"
+        },
+        "statusDetail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "outputMp4Url": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "outputFilename": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "totalDurationSec": {
+          "type": "number"
+        },
+        "segments": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "jobId",
+        "sourceUrl",
+        "manualScript",
+        "titleSlug",
+        "createdAtLabel",
+        "priority",
+        "queueOrder",
+        "requireReview",
+        "commentMode",
+        "maxComments",
+        "voiceSpeed",
+        "voiceAssignMode",
+        "selectedVoices",
+        "layout",
+        "media",
+        "stage",
+        "progressPct",
+        "statusDetail",
+        "totalDurationSec",
+        "segments",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserWorkspace"
+      },
+      "description": "Private root document storing a user's active Threads Studio Pro workspace settings, layout, media selections, and draft input."
+    },
+    "/users/{userId}/presets/{presetId}": {
+      "schema": {
+        "$ref": "#/entities/StudioPreset"
+      },
+      "description": "Custom studio presets owned by the signed-in user."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/VideoProject"
+      },
+      "description": "Video generation projects and task queue records saved for the signed-in user."
+    }
+  }
+}

@@ -1,0 +1,301 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all unspecified paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCommentMode(val) {
+      return val is string && val in ['top_likes_with_author', 'top_likes_no_author', 'author_only'];
+    }
+
+    function isValidVoiceAssignMode(val) {
+      return val is string && val in ['random', 'round_robin', 'single'];
+    }
+
+    function isValidPriority(val) {
+      return val is string && val in ['high', 'normal', 'low'];
+    }
+
+    function isValidQueueMode(val) {
+      return val is string && val in ['priority', 'fifo'];
+    }
+
+    function isValidStage(val) {
+      return val is string && val in [
+        'queued',
+        'scraping',
+        'normalizing',
+        'awaiting_review',
+        'synthesizing',
+        'rendering',
+        'completed',
+        'failed',
+        'cancelled'
+      ];
+    }
+
+    function isValidLayout(l) {
+      return l is map
+        && l.keys().hasAll([
+          'cardXPct', 'cardYPct', 'cardScalePct', 'cardRadiusPx', 'cardTheme', 'hideUsername',
+          'subEnabled', 'subXPct', 'subYPct', 'subWPct', 'subHPct', 'subRadiusPx', 'subFit'
+        ])
+        && l.keys().hasOnly([
+          'cardXPct', 'cardYPct', 'cardScalePct', 'cardRadiusPx', 'cardTheme', 'hideUsername',
+          'subEnabled', 'subXPct', 'subYPct', 'subWPct', 'subHPct', 'subRadiusPx', 'subFit'
+        ])
+        && l.cardXPct is number && l.cardXPct >= 0 && l.cardXPct <= 100
+        && l.cardYPct is number && l.cardYPct >= 0 && l.cardYPct <= 100
+        && l.cardScalePct is number && l.cardScalePct >= 20 && l.cardScalePct <= 150
+        && l.cardRadiusPx is number && l.cardRadiusPx >= 0 && l.cardRadiusPx <= 80
+        && l.cardTheme is string && l.cardTheme in ['light', 'dark']
+        && l.hideUsername is bool
+        && l.subEnabled is bool
+        && l.subXPct is number && l.subXPct >= 0 && l.subXPct <= 100
+        && l.subYPct is number && l.subYPct >= 0 && l.subYPct <= 100
+        && l.subWPct is number && l.subWPct >= 10 && l.subWPct <= 100
+        && l.subHPct is number && l.subHPct >= 10 && l.subHPct <= 100
+        && l.subRadiusPx is number && l.subRadiusPx >= 0 && l.subRadiusPx <= 80
+        && l.subFit is string && l.subFit in ['cover', 'contain'];
+    }
+
+    function isValidMedia(m) {
+      return m is map
+        && m.keys().hasAll([
+          'selectedBgIds', 'selectedSubIds', 'selectedBgmIds', 'selectedSfxIds',
+          'bgmEnabled', 'bgmVolumePct', 'sfxEnabled', 'sfxVolumePct'
+        ])
+        && m.keys().hasOnly([
+          'selectedBgIds', 'selectedSubIds', 'selectedBgmIds', 'selectedSfxIds',
+          'bgmEnabled', 'bgmVolumePct', 'sfxEnabled', 'sfxVolumePct'
+        ])
+        && m.selectedBgIds is list && m.selectedBgIds.size() <= 20
+        && (m.selectedBgIds.size() == 0 || m.selectedBgIds[0] is string)
+        && m.selectedSubIds is list && m.selectedSubIds.size() <= 20
+        && (m.selectedSubIds.size() == 0 || m.selectedSubIds[0] is string)
+        && m.selectedBgmIds is list && m.selectedBgmIds.size() <= 20
+        && (m.selectedBgmIds.size() == 0 || m.selectedBgmIds[0] is string)
+        && m.selectedSfxIds is list && m.selectedSfxIds.size() <= 20
+        && (m.selectedSfxIds.size() == 0 || m.selectedSfxIds[0] is string)
+        && m.bgmEnabled is bool
+        && m.bgmVolumePct is number && m.bgmVolumePct >= 0 && m.bgmVolumePct <= 100
+        && m.sfxEnabled is bool
+        && m.sfxVolumePct is number && m.sfxVolumePct >= 0 && m.sfxVolumePct <= 100;
+    }
+
+    function isValidWorkspaceState(w) {
+      return w is map
+        && w.keys().hasAll([
+          'inputMode', 'batchInput', 'commentMode', 'maxComments', 'voiceSpeed',
+          'voiceAssignMode', 'selectedVoices', 'requireReview', 'newTaskPriority',
+          'queueExecutionMode', 'maxAiWorkers', 'maxTtsWorkers', 'maxRenderWorkers',
+          'darkMode', 'selectedPresetId', 'layout', 'media'
+        ])
+        && w.keys().hasOnly([
+          'inputMode', 'batchInput', 'commentMode', 'maxComments', 'voiceSpeed',
+          'voiceAssignMode', 'selectedVoices', 'requireReview', 'newTaskPriority',
+          'queueExecutionMode', 'maxAiWorkers', 'maxTtsWorkers', 'maxRenderWorkers',
+          'darkMode', 'selectedPresetId', 'layout', 'media'
+        ])
+        && w.inputMode is string && w.inputMode in ['urls', 'manual']
+        && w.batchInput is string && w.batchInput.size() <= 30000
+        && isValidCommentMode(w.commentMode)
+        && w.maxComments is number && w.maxComments >= 1 && w.maxComments <= 20
+        && w.voiceSpeed is number && w.voiceSpeed >= 0.5 && w.voiceSpeed <= 2.5
+        && isValidVoiceAssignMode(w.voiceAssignMode)
+        && w.selectedVoices is list && w.selectedVoices.size() <= 15
+        && (w.selectedVoices.size() == 0 || w.selectedVoices[0] is string)
+        && w.requireReview is bool
+        && isValidPriority(w.newTaskPriority)
+        && isValidQueueMode(w.queueExecutionMode)
+        && w.maxAiWorkers is number && w.maxAiWorkers >= 1 && w.maxAiWorkers <= 8
+        && w.maxTtsWorkers is number && w.maxTtsWorkers >= 1 && w.maxTtsWorkers <= 8
+        && w.maxRenderWorkers is number && w.maxRenderWorkers >= 1 && w.maxRenderWorkers <= 4
+        && w.darkMode is bool
+        && w.selectedPresetId is string && w.selectedPresetId.size() <= 128
+        && isValidLayout(w.layout)
+        && isValidMedia(w.media);
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'workspace', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'workspace', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.email is string && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 120
+        && isValidWorkspaceState(data.workspace)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioPreset(data, userId, presetId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'name', 'commentMode', 'maxComments', 'voiceSpeed',
+          'voiceAssignMode', 'selectedVoices', 'layout', 'media', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'name', 'commentMode', 'maxComments', 'voiceSpeed',
+          'voiceAssignMode', 'selectedVoices', 'layout', 'media', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidId(data.id) && data.id == presetId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidCommentMode(data.commentMode)
+        && data.maxComments is number && data.maxComments >= 1 && data.maxComments <= 20
+        && data.voiceSpeed is number && data.voiceSpeed >= 0.5 && data.voiceSpeed <= 2.5
+        && isValidVoiceAssignMode(data.voiceAssignMode)
+        && data.selectedVoices is list && data.selectedVoices.size() >= 1 && data.selectedVoices.size() <= 15
+        && data.selectedVoices[0] is string
+        && isValidLayout(data.layout)
+        && isValidMedia(data.media)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideoProject(data, userId, projectId) {
+      return data.keys().hasAll([
+          'ownerId', 'jobId', 'sourceUrl', 'manualScript', 'titleSlug', 'createdAtLabel',
+          'priority', 'queueOrder', 'requireReview', 'commentMode', 'maxComments',
+          'voiceSpeed', 'voiceAssignMode', 'selectedVoices', 'layout', 'media',
+          'stage', 'progressPct', 'statusDetail', 'totalDurationSec', 'segments',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'jobId', 'sourceUrl', 'manualScript', 'titleSlug', 'createdAtLabel',
+          'priority', 'queueOrder', 'requireReview', 'commentMode', 'maxComments',
+          'voiceSpeed', 'voiceAssignMode', 'selectedVoices', 'layout', 'media',
+          'stage', 'progressPct', 'statusDetail', 'errorMessage', 'outputMp4Url',
+          'outputFilename', 'totalDurationSec', 'segments', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidId(data.jobId) && data.jobId == projectId
+        && data.sourceUrl is string && data.sourceUrl.size() <= 2048
+        && data.manualScript is string && data.manualScript.size() <= 50000
+        && data.titleSlug is string && data.titleSlug.size() >= 1 && data.titleSlug.size() <= 160
+        && data.createdAtLabel is string && data.createdAtLabel.size() <= 64
+        && isValidPriority(data.priority)
+        && data.queueOrder is number
+        && data.requireReview is bool
+        && isValidCommentMode(data.commentMode)
+        && data.maxComments is number && data.maxComments >= 1 && data.maxComments <= 20
+        && data.voiceSpeed is number && data.voiceSpeed >= 0.5 && data.voiceSpeed <= 2.5
+        && isValidVoiceAssignMode(data.voiceAssignMode)
+        && data.selectedVoices is list && data.selectedVoices.size() <= 15
+        && (data.selectedVoices.size() == 0 || data.selectedVoices[0] is string)
+        && isValidLayout(data.layout)
+        && isValidMedia(data.media)
+        && isValidStage(data.stage)
+        && data.progressPct is number && data.progressPct >= 0 && data.progressPct <= 100
+        && data.statusDetail is string && data.statusDetail.size() <= 500
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('outputMp4Url' in data) || (data.outputMp4Url is string && data.outputMp4Url.size() <= 2048))
+        && (!('outputFilename' in data) || (data.outputFilename is string && data.outputFilename.size() <= 255))
+        && data.totalDurationSec is number && data.totalDurationSec >= 0 && data.totalDurationSec <= 36000
+        && data.segments is list && data.segments.size() <= 30
+        && (data.segments.size() == 0 || data.segments[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if isOwner(userId) && isValidId(userId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && !incoming().diff(existing()).affectedKeys().hasAny(['ownerId', 'createdAt'])
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'workspace', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && (resource == null || existing().ownerId == request.auth.uid);
+
+      match /presets/{presetId} {
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isOwner(userId) && isValidId(presetId) && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(presetId)
+          && isValidStudioPreset(incoming(), userId, presetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(presetId)
+          && isValidStudioPreset(incoming(), userId, presetId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && !incoming().diff(existing()).affectedKeys().hasAny(['ownerId', 'id', 'createdAt'])
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'commentMode', 'maxComments', 'voiceSpeed',
+            'voiceAssignMode', 'selectedVoices', 'layout', 'media', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(presetId) && (resource == null || existing().ownerId == request.auth.uid);
+      }
+
+      match /projects/{projectId} {
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isOwner(userId) && isValidId(projectId) && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isValidVideoProject(incoming(), userId, projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isValidVideoProject(incoming(), userId, projectId)
+          && existing().stage != 'completed'
+          && incoming().ownerId == existing().ownerId
+          && incoming().jobId == existing().jobId
+          && !incoming().diff(existing()).affectedKeys().hasAny(['ownerId', 'jobId', 'createdAt'])
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Queue scheduling & status progression
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'priority', 'queueOrder', 'stage', 'progressPct', 'statusDetail',
+              'errorMessage', 'updatedAt'
+            ])
+            ||
+            // Action: Content, layout, media & completed render output update
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'priority', 'queueOrder', 'titleSlug', 'stage', 'progressPct', 'statusDetail',
+              'errorMessage', 'outputMp4Url', 'outputFilename', 'totalDurationSec',
+              'segments', 'layout', 'media', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(userId) && isValidId(projectId) && (resource == null || existing().ownerId == request.auth.uid);
+      }
+    }
+  }
+}
